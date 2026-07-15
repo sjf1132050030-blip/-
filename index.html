@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>轻录屏</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">●</div>
+          <div>
+            <div class="brand-name">轻录屏</div>
+            <div class="brand-sub">轻量 · 无水印 · 即录即裁</div>
+          </div>
+        </div>
+        <nav class="nav">
+          <button class="nav-item active" data-tab="record">录制</button>
+          <button class="nav-item" data-tab="library">素材</button>
+          <button class="nav-item" data-tab="settings">设置</button>
+        </nav>
+        <div class="sidebar-footer">
+          <div id="ffmpeg-badge" class="badge warn">检测 ffmpeg…</div>
+          <div class="hotkey-hint">F9 开始/停止 · F10 暂停</div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <!-- RECORD -->
+        <section id="tab-record" class="tab active">
+          <header class="page-header">
+            <h1>屏幕录制</h1>
+            <p>选择模式后一键开始，录完可直接裁剪</p>
+          </header>
+
+          <div class="mode-grid">
+            <button class="mode-card active" data-mode="fullscreen">
+              <div class="mode-icon">🖥️</div>
+              <div class="mode-title">全屏录制</div>
+              <div class="mode-desc">录制主显示器完整画面</div>
+            </button>
+            <button class="mode-card" data-mode="region">
+              <div class="mode-icon">⬚</div>
+              <div class="mode-title">区域录制</div>
+              <div class="mode-desc">框选任意矩形区域</div>
+            </button>
+          </div>
+
+          <div id="region-info" class="region-info hidden">
+            已选区域：<span id="region-text">未选择</span>
+            <button id="btn-pick-region" class="link-btn">重新选择</button>
+          </div>
+
+          <div class="audio-row">
+            <label class="check">
+              <input type="checkbox" id="chk-system" checked />
+              <span>系统声音</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="chk-mic" checked />
+              <span>麦克风</span>
+            </label>
+          </div>
+
+          <div class="record-panel">
+            <div class="timer" id="timer">00:00:00</div>
+            <div class="state-pill" id="state-pill">就绪</div>
+            <div class="rec-actions">
+              <button id="btn-start" class="btn primary large">开始录制</button>
+              <button id="btn-pause" class="btn ghost large" disabled>暂停</button>
+              <button id="btn-stop" class="btn danger large" disabled>停止</button>
+            </div>
+            <div id="rec-message" class="message"></div>
+          </div>
+        </section>
+
+        <!-- LIBRARY -->
+        <section id="tab-library" class="tab">
+          <header class="page-header row">
+            <div>
+              <h1>素材库</h1>
+              <p>本地录制文件，支持预览与裁剪</p>
+            </div>
+            <div class="header-actions">
+              <button id="btn-refresh" class="btn ghost">刷新</button>
+              <button id="btn-open-dir" class="btn ghost">打开文件夹</button>
+            </div>
+          </header>
+
+          <div class="library-layout">
+            <div class="media-list" id="media-list">
+              <div class="empty">暂无录制文件</div>
+            </div>
+
+            <div class="editor" id="editor">
+              <div class="editor-empty" id="editor-empty">选择左侧视频进行预览与裁剪</div>
+              <div class="editor-body hidden" id="editor-body">
+                <video id="preview" controls playsinline></video>
+                <div class="trim-meta">
+                  <span id="clip-name">—</span>
+                  <span id="clip-duration">00:00</span>
+                </div>
+                <div class="trim-controls">
+                  <label>
+                    入点 (秒)
+                    <input type="number" id="trim-start" min="0" step="0.1" value="0" />
+                  </label>
+                  <label>
+                    出点 (秒)
+                    <input type="number" id="trim-end" min="0" step="0.1" value="0" />
+                  </label>
+                  <button id="btn-set-in" class="btn ghost sm">当前为入点</button>
+                  <button id="btn-set-out" class="btn ghost sm">当前为出点</button>
+                </div>
+                <div class="timeline">
+                  <input type="range" id="range-start" min="0" max="1000" value="0" />
+                  <input type="range" id="range-end" min="0" max="1000" value="1000" />
+                  <div class="timeline-labels">
+                    <span id="label-in">0.0s</span>
+                    <span id="label-out">0.0s</span>
+                  </div>
+                </div>
+                <div class="editor-actions">
+                  <button id="btn-export-trim" class="btn primary">导出裁剪片段</button>
+                  <button id="btn-delete" class="btn danger ghost">删除</button>
+                  <button id="btn-reveal" class="btn ghost">在文件夹中显示</button>
+                </div>
+                <div id="trim-message" class="message"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="tab-settings" class="tab">
+          <header class="page-header">
+            <h1>设置</h1>
+            <p>画质、路径与快捷键</p>
+          </header>
+
+          <form id="settings-form" class="settings-form">
+            <div class="field">
+              <label>保存目录</label>
+              <div class="path-row">
+                <input type="text" id="set-save-dir" readonly />
+                <button type="button" id="btn-pick-dir" class="btn ghost">浏览</button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <label>帧率</label>
+                <select id="set-fps">
+                  <option value="15">15 fps</option>
+                  <option value="24">24 fps</option>
+                  <option value="30" selected>30 fps</option>
+                  <option value="60">60 fps</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>画质</label>
+                <select id="set-quality">
+                  <option value="low">低（体积小）</option>
+                  <option value="medium" selected>中（推荐）</option>
+                  <option value="high">高（更清晰）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>分辨率</label>
+                <select id="set-resolution">
+                  <option value="auto" selected>跟随录制区域</option>
+                  <option value="720p">限制 720p</option>
+                  <option value="1080p">限制 1080p</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <label>开始/停止快捷键</label>
+                <input type="text" id="set-hotkey-toggle" value="F9" />
+              </div>
+              <div class="field">
+                <label>暂停快捷键</label>
+                <input type="text" id="set-hotkey-pause" value="F10" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="check">
+                <input type="checkbox" id="set-countdown" checked />
+                <span>开始前 3 秒倒计时</span>
+              </label>
+            </div>
+
+            <div class="settings-actions">
+              <button type="submit" class="btn primary">保存设置</button>
+              <span id="settings-message" class="message inline"></span>
+            </div>
+          </form>
+
+          <div class="help-box">
+            <h3>依赖说明</h3>
+            <p>
+              录制与裁剪依赖 <strong>ffmpeg</strong>。请安装后加入系统 PATH，或将
+              <code>ffmpeg.exe</code> / <code>ffprobe.exe</code> 放到：
+            </p>
+            <code class="path-code">%LOCALAPPDATA%\evscreen\bin\</code>
+            <p class="muted">
+              推荐：从
+              <a href="https://www.gyan.dev/ffmpeg/builds/" target="_blank" rel="noreferrer"
+                >gyan.dev</a
+              >
+              下载 essentials 版，解压后把 bin 内文件复制到上述目录。
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="countdown-overlay" class="countdown-overlay hidden">
+      <div id="countdown-num">3</div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
